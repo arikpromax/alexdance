@@ -912,3 +912,22 @@ ul, ol { padding: 0; list-style: none; }
   .find__addr { justify-content: center; }
   .find .btn { width: 100%; }
 }
+
+/* ---------- танцетерапія: вертикальне відео з тренінгу праворуч (на телефоні — під текстом) ---------- */
+.therapy__lay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 330px); gap: clamp(28px, 4vw, 64px); align-items: start; }
+.tvid { position: sticky; top: calc(var(--hd) + 24px); margin: 0; aspect-ratio: 9 / 16; border-radius: var(--r); overflow: hidden; background: #000; border: 1px solid rgba(164, 92, 255, .35); box-shadow: 0 40px 100px -40px var(--glow); }
+.tvid video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tvid__snd {
+  position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(7, 6, 10, .55); color: #fff; cursor: pointer;
+  font: 500 13px/1 var(--fb); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .3s;
+}
+.tvid__snd:hover { background: rgba(164, 92, 255, .6); }
+.tvid__snd svg { font-size: 18px; }
+@media (max-width: 1000px) {
+  .therapy__lay { display: flex; flex-direction: column; gap: 0; }
+  .therapy__main { display: contents; }
+  .therapy__txt { order: 1; }
+  .tvid { order: 2; position: relative; top: 0; width: min(100%, 340px); margin: 28px auto 0; }
+  .therapy__grid { order: 3; }
+}

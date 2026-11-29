@@ -381,6 +381,24 @@
     if (a.getAttribute('href') === '#') e.preventDefault();
   }));
 
+  /* Танцетерапія: відео без звуку грає, коли його видно (і вантажиться лише тоді); звук — кнопкою */
+  $$('[data-tvid]').forEach(box => {
+    const v = $('video', box), b = $('.tvid__snd', box);
+    if (!v) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const play = () => v.play().catch(() => {});
+    if (!still && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => { if (e.isIntersecting) play(); else v.pause(); }, { threshold: .35 }).observe(v);
+    }
+    if (b) b.addEventListener('click', () => {
+      v.muted = !v.muted;
+      if (!v.muted) play();
+      b.setAttribute('aria-pressed', String(!v.muted));
+      $('use', b).setAttribute('href', v.muted ? '#i-snd-off' : '#i-snd-on');
+      $('span', b).textContent = v.muted ? 'Увімкнути звук' : 'Вимкнути звук';
+    });
+  });
+
   /* «Як нас знайти»: відео вантажиться лише після натискання, далі — звичайні кнопки плеєра */
   $$('[data-vid]').forEach(box => {
     const v = $('video', box), b = $('.find__play', box);
