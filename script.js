@@ -281,6 +281,13 @@
     pay.showModal();
   });
   $$('[data-close]', pay).forEach(b => b.addEventListener('click', () => pay.close()));
+  // повернулись кнопкою «Назад» зі сторінки банку — вікно оплати закрите, кнопка знову активна
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || !/Переходимо/.test($('#payBtn').textContent)) return;
+    $('#payBtn').textContent = 'Оплатити';
+    $('button[type=submit]', $('#payForm')).disabled = false;
+    if (pay.open) pay.close();
+  });
   pay.addEventListener('click', (e) => { if (e.target === pay) pay.close(); });
 
   const check = (form) => {
@@ -308,6 +315,13 @@
     try {
       const auto = kind === 'sub' ? form.elements.auto.checked : undefined;
       const j = await post('order', { kind, item, day, auto, at: isConsult() && whenAt ? whenAt : undefined, name: form.elements.name.value, phone: form.elements.phone.value, tg: form.elements.tg.value });
+      // Справжня оплата: сторінка monobank (картка, Apple Pay, Google Pay), після оплати банк поверне в бота
+      if (j.pay) {
+        $('#payBtn').textContent = 'Переходимо до оплати…';
+        $('#payPrice').textContent = '';
+        location.href = j.pay;
+        return;
+      }
       if (kind === 'sub') {
         $('#payAfter').textContent = auto
           ? 'Бот підтвердить абонемент і нагадуватиме про заняття. Далі списання 1-го числа, вимкнути можна в боті.'
@@ -328,12 +342,16 @@
         err.textContent = 'Місць уже немає — їх щойно зайняли. Напиши нам у Telegram, підкажемо інший час.';
         err.hidden = false;
         if (window.ADS && ADS.loadOffers) ADS.loadOffers();
+      } else if (String(e.message) === 'pay') {
+        err.textContent = 'Банк зараз не відповідає. Спробуй ще раз за хвилину або напиши нам у Telegram.';
+        err.hidden = false;
       } else {
         err.textContent = 'Не вдалося оформити. Спробуй ще раз або напиши нам у Telegram.';
         err.hidden = false;
       }
     } finally {
-      btn.disabled = false;
+      // перехід на сторінку банку — кнопку не вмикаємо, щоб не створити другий рахунок
+      if (!/Переходимо/.test($('#payBtn').textContent)) btn.disabled = false;
     }
   });
 
