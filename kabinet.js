@@ -207,6 +207,7 @@
         <div class="cons__actions">
           ${c.past ? '' : `<button class="btn btn--sm ${c.at ? '' : 'btn--ac'}" data-set="${c.code}">${c.at ? 'Змінити час' : 'Призначити час'}</button>`}
           ${c.zoom && c.paid ? `<a class="btn btn--sm" href="${esc(c.zoom)}" target="_blank" rel="noopener">${icon('cam')} Zoom</a>` : ''}
+          ${!c.paid || c.past ? `<button class="btn btn--sm cons__drop" data-drop="${c.code}">Прибрати</button>` : ''}
         </div>
         ${!c.paid && !c.at ? '<p class="cons__note">Узгодьте з нею день і час (телефон вище) і натисніть «Призначити час» — бот надішле їй кнопку оплати, а після оплати — Zoom.</p>' : ''}
         ${!c.linked ? '<p class="cons__note">Вона ще не відкрила бота — отримає все, щойно відкриє. Можна подзвонити й попросити відкрити.</p>' : ''}
@@ -223,8 +224,24 @@
         + block('Минулі', consults.filter((c) => c.past))
       : '<div class="sec"><div class="empty">Заявок і консультацій поки немає</div></div>');
     $$('[data-set]', view).forEach((b) => b.addEventListener('click', () => openSheet(consults.find((c) => c.code === b.dataset.set))));
+    $$('[data-drop]', view).forEach((b) => b.addEventListener('click', () => dropConsult(consults.find((c) => c.code === b.dataset.drop))));
     const nl = $('#newLink');
     if (nl) nl.addEventListener('click', openLinkSheet);
+  }
+
+  // Прибрати: неоплачену — скасувати (посилання на оплату перестане діяти), минулу — сховати зі списку
+  async function dropConsult(c) {
+    const q = c.paid ? `Сховати «${c.title}» (${c.name}) зі списку?` : `Скасувати «${c.title}» (${c.name})? Посилання на оплату перестане діяти.`;
+    const yes = await new Promise((ok) => (TG?.showConfirm ? TG.showConfirm(q, ok) : ok(confirm(q))));
+    if (!yes) return;
+    try {
+      await api('dropConsult', { code: c.code });
+      haptic();
+      toast(c.paid ? 'Сховано зі списку' : 'Скасовано');
+      load(showConsults);
+    } catch (err) {
+      toast(err.code === 'paid' ? 'Оплачену майбутню консультацію прибрати не можна' : 'Не вдалося прибрати');
+    }
   }
 
   /* «Посилання на оплату»: консультація, про яку домовились в особистих */
@@ -295,6 +312,11 @@
       f.time.value = '';
     }
     f.zoom.value = c.zoom || '';
+    // клієнтка ще не в боті — бот надішле повідомлення вам, щоб переслали їй
+    $('button[type=submit]', f).textContent = c.linked ? 'Зберегти й надіслати клієнтці' : 'Зберегти й надіслати мені для пересилання';
+    $('.sheet__note', f).textContent = c.linked
+      ? (c.paid ? 'Клієнтка одразу отримає в боті час і кнопку Zoom, а за годину до початку — нагадування.' : 'Клієнтка отримає в боті новий час і кнопку оплати; після оплати — Zoom і нагадування.')
+      : `Клієнтка ще не в боті — бот надішле вам повідомлення з новим часом${c.paid ? ' і кнопкою Zoom' : ' і кнопкою оплати'}. Перешліть його їй.`;
     $('#sheet').hidden = false;
   }
   const closeSheet = () => { $('#sheet').hidden = true; };
@@ -313,7 +335,8 @@
       const r = await api('setConsult', { code: sheetCode, at: kyivToUtc(y, m, d, h, mi), zoom });
       haptic();
       closeSheet();
-      toast(r.pay ? (r.sent ? 'Надіслано клієнтці кнопку оплати' : 'Збережено — кнопку оплати отримає, щойно відкриє бота')
+      toast(r.forwarded ? 'Готово — повідомлення в чаті з ботом. Перешліть його клієнтці'
+        : r.pay ? (r.sent ? 'Надіслано клієнтці кнопку оплати' : 'Збережено — кнопку оплати отримає, щойно відкриє бота')
         : r.sent ? 'Збережено й надіслано клієнтці' : 'Збережено — клієнтка отримає, щойно відкриє бота');
       load(showConsults);
     } catch (err) {
