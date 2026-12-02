@@ -931,3 +931,6 @@ ul, ol { padding: 0; list-style: none; }
   .tvid { order: 2; position: relative; top: 0; width: min(100%, 340px); margin: 28px auto 0; }
   .therapy__grid { order: 3; }
 }
+
+/* блок, у якого в адмінці не лишилось жодної картки, ховається разом із пунктом меню */
+section[hidden], a[hidden] { display: none !important; }

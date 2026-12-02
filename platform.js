@@ -72,6 +72,12 @@
     }).filter(function (g) { return g.slots.length && g.price; });
   }
   var visible = function (rows) { return rows.filter(function (r) { return r.extra && r.extra.id && !r.extra.hidden && num(r.price); }); };
+  // в адмінці нічого не лишилось — ховаємо весь блок і його пункт у меню (а не старі картки з HTML)
+  var showSec = function (id, on) {
+    var sec = document.getElementById(id);
+    if (sec) sec.hidden = !on;
+    each('a[href="#' + id + '"]', function (a) { a.hidden = !on; });
+  };
 
   /* ---------- абонемент на місяць: рахуємо одразу тут, тим самим правилом, що й бот (subOffer) ----------
      Посеред місяця — лишилось занять × ціна заняття (мало лишилось — одна ціна, більше — інша; порожньо — місяць / кількість занять), не більше за місяць;
@@ -137,6 +143,8 @@
   /* ---------- абонементи ---------- */
   function paintPlans(groups) {
     var box = $('.plans');
+    showSec('groups', groups.length > 0);
+    showSec('schedule', groups.length > 0);
     if (!box || !groups.length) return;
     box.innerHTML = groups.map(function (g) {
       var label = slotsLabel(g), of = offerHtml(g);
@@ -190,6 +198,7 @@
   function paintConsults(rows) {
     var box = $('.cons');
     rows = visible(rows);
+    showSec('consult', rows.length > 0);
     if (!box || !rows.length) return;
     box.innerHTML = rows.map(function (r) {
       var p = money(num(r.price));
@@ -202,6 +211,7 @@
   function paintRecords(rows) {
     var box = $('.recs');
     rows = visible(rows);
+    showSec('records', rows.length > 0);
     if (!box || !rows.length) return;
     box.innerHTML = rows.map(function (r) {
       var p = money(num(r.price));
