@@ -341,6 +341,12 @@
       }
       const go = $('#pay2 .btn');
       go.href = j.bot; go.target = '_blank'; go.rel = 'noopener';
+      // Справжня оплата — у боті: людина вже там і отримає доступ, навіть якщо після оплати закриє сторінку банку
+      if (j.viaBot) {
+        $('#payDone').textContent = 'Майже готово';
+        $('#payAfter').textContent = 'Оплата — у нашому Telegram-боті: натисни кнопку нижче, а в боті — «Оплатити» (картка, Apple Pay чи Google Pay). Після оплати бот одразу надішле все потрібне.';
+      }
+      go.lastChild.textContent = j.viaBot ? 'Відкрити Telegram і оплатити' : 'Відкрити бота в Telegram';
       $('.pay__demo', p2).hidden = !j.test;
       p1.hidden = true; p2.hidden = false;
     } catch (e) {
