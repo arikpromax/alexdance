@@ -203,9 +203,9 @@
     box.innerHTML = rows.map(function (r) {
       var p = money(num(r.price));
       return '<article class="con" data-spot><h3 class="con__t">' + esc(r.title) + '</h3><p class="con__d">' + esc(r.text) + '</p>' +
-        '<span class="con__m">' + icon('cam') + '<span data-txt="consult_meta">Zoom · день і час обираєте при записі</span></span><b class="con__p">' + p + ' ₴</b>' +
+        '<span class="con__m">' + icon('cam') + '<span data-txt="consult_meta">Zoom · день і час узгоджуєте з Олександрою</span></span><b class="con__p">' + p + ' ₴</b>' +
         '<button class="btn btn--ac" data-pay data-order="consult:' + esc(r.extra.id) + '" data-kind="Особиста консультація" data-title="' + esc(r.title) +
-        '" data-meta="Олександра Шпіка · онлайн у Zoom" data-price="' + p + ' ₴" data-after="Бот одразу надішле посилання на Zoom і нагадає за годину до початку.">Обрати день і час</button></article>';
+        '" data-meta="Олександра Шпіка · онлайн у Zoom" data-price="' + p + ' ₴" data-after="Олександра узгодить з тобою день і час, а бот надішле кнопку оплати. Після оплати — посилання на Zoom.">Записатися</button></article>';
     }).join('');
   }
   function paintRecords(rows) {

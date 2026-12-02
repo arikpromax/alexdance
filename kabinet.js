@@ -200,24 +200,25 @@
     consults = d.list;
     const block = (title, rows) => rows.length ? `<div class="sec"><h2 class="sec__t">${title}</h2>${rows.map(card).join('')}</div>` : '';
     function card(c) {
+      const when = c.at ? esc(c.label) + (c.paid ? '' : ` · чекає оплати ${esc(c.price)}`) : (c.paid ? 'Час ще не призначено' : `Заявка · ${esc(c.price)}`);
       return `<article class="card">
         <div class="cons__top">${who(c, esc(c.title)).replace('class="who"', 'class="who" style="padding:0;border:0;flex:1"')}</div>
-        <p class="cons__when ${c.at ? '' : 'is-none'}">${c.at ? esc(c.label) : 'Час ще не призначено'}</p>
+        <p class="cons__when ${c.at ? '' : 'is-none'}">${when}</p>
         <div class="cons__actions">
-          ${c.past ? '' : `<button class="btn btn--sm ${c.at || d.self ? '' : 'btn--ac'}" data-set="${c.code}">${c.at ? 'Змінити час' : 'Призначити час'}</button>`}
-          ${c.zoom ? `<a class="btn btn--sm" href="${esc(c.zoom)}" target="_blank" rel="noopener">${icon('cam')} Zoom</a>` : ''}
+          ${c.past ? '' : `<button class="btn btn--sm ${c.at ? '' : 'btn--ac'}" data-set="${c.code}">${c.at ? 'Змінити час' : 'Призначити час'}</button>`}
+          ${c.zoom && c.paid ? `<a class="btn btn--sm" href="${esc(c.zoom)}" target="_blank" rel="noopener">${icon('cam')} Zoom</a>` : ''}
         </div>
-        ${!c.linked ? '<p class="cons__note">Клієнтка ще не відкрила бота — отримає час, щойно відкриє.</p>'
-          : !c.at && d.self ? '<p class="cons__note">Клієнтка обирає час у боті — щойно вибере, прийде сповіщення.</p>' : ''}
+        ${!c.paid && !c.at ? '<p class="cons__note">Узгодьте з нею день і час (телефон вище) і натисніть «Призначити час» — бот надішле їй кнопку оплати, а після оплати — Zoom.</p>' : ''}
+        ${!c.linked ? '<p class="cons__note">Вона ще не відкрила бота — отримає все, щойно відкриє. Можна подзвонити й попросити відкрити.</p>' : ''}
       </article>`;
     }
-    const hint = (d.self
-      ? 'Клієнтки самі вибирають час із вільних годин у боті й одразу отримують Zoom. Тут можна перевірити або змінити час.'
-      : 'Щоб клієнтки самі вибирали час, впишіть вільні години в адмінці (розділ «Консультація»).')
+    const hint = 'Заявки з сайту: узгодьте з клієнткою день і час, натисніть «Призначити час» — бот сам надішле їй кнопку оплати, а після оплати — Zoom і нагадування.'
       + (d.zoom ? '' : ' Постійне посилання Zoom — в адмінці, «Підключення».');
     view.innerHTML = `<h1 class="h">Консультації</h1><p class="sub">${hint}</p>` + (consults.length
-      ? block('Без часу', consults.filter((c) => !c.at)) + block('Заплановані', consults.filter((c) => c.at && !c.past)) + block('Минулі', consults.filter((c) => c.past))
-      : '<div class="sec"><div class="empty">Оплачених консультацій поки немає</div></div>');
+      ? block('Нові заявки', consults.filter((c) => !c.paid && !c.at)) + block('Чекають оплати', consults.filter((c) => !c.paid && c.at && !c.past))
+        + block('Оплачені без часу', consults.filter((c) => c.paid && !c.at)) + block('Заплановані', consults.filter((c) => c.paid && c.at && !c.past))
+        + block('Минулі', consults.filter((c) => c.past))
+      : '<div class="sec"><div class="empty">Заявок і консультацій поки немає</div></div>');
     $$('[data-set]', view).forEach((b) => b.addEventListener('click', () => openSheet(consults.find((c) => c.code === b.dataset.set))));
   }
 
@@ -269,10 +270,11 @@
       const r = await api('setConsult', { code: sheetCode, at: kyivToUtc(y, m, d, h, mi), zoom });
       haptic();
       closeSheet();
-      toast(r.sent ? 'Збережено й надіслано клієнтці' : 'Збережено — клієнтка отримає, щойно відкриє бота');
+      toast(r.pay ? (r.sent ? 'Надіслано клієнтці кнопку оплати' : 'Збережено — кнопку оплати отримає, щойно відкриє бота')
+        : r.sent ? 'Збережено й надіслано клієнтці' : 'Збережено — клієнтка отримає, щойно відкриє бота');
       load(showConsults);
     } catch (err) {
-      toast(err.code === 'date' ? 'Ця дата вже минула' : 'Не вдалося зберегти');
+      toast(err.code === 'date' ? 'Ця дата вже минула' : err.code === 'pay' ? 'Банк не відповів — спробуйте ще раз' : 'Не вдалося зберегти');
     } finally {
       btn.disabled = false;
     }

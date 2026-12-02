@@ -277,7 +277,15 @@
     if (offer) { offer.classList.remove('is-bad'); $('input', offer).checked = false; }
     p1.hidden = false; p2.hidden = true;
     whenAt = null;
-    if (isConsult()) whenLoad(); else when.hidden = true;
+    when.hidden = true;
+    // консультація — заявка: оплата пізніше, коли Олександра узгодить час (кнопку надішле бот)
+    p1.classList.toggle('is-req', isConsult());
+    if (isConsult()) {
+      $('#payBtn').textContent = 'Надіслати заявку';
+      $('#payPrice').textContent = '';
+      $('#payMeta').textContent = `${b.dataset.meta} · ${b.dataset.price}`;
+      $('#payDone').textContent = 'Заявку надіслано';
+    }
     pay.showModal();
   });
   $$('[data-close]', pay).forEach(b => b.addEventListener('click', () => pay.close()));
@@ -327,9 +335,8 @@
           ? 'Бот підтвердить абонемент і нагадуватиме про заняття. Далі списання 1-го числа, вимкнути можна в боті.'
           : 'Бот підтвердить абонемент і нагадуватиме про заняття. Наприкінці місяця нагадає оплатити наступний.';
       }
-      if (isConsult() && whenAt) {
-        const w = whenLabel(whenAt);
-        $('#payAfter').textContent = `${w[0].toUpperCase() + w.slice(1)}. Бот одразу надішле посилання на Zoom і нагадає за годину до початку.`;
+      if (j.request) {
+        $('#payAfter').textContent = 'Олександра узгодить з тобою день і час. Відкрий бота — туди прийде кнопка оплати, а після оплати — посилання на Zoom.';
       }
       const go = $('#pay2 .btn');
       go.href = j.bot; go.target = '_blank'; go.rel = 'noopener';
