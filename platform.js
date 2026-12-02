@@ -204,8 +204,8 @@
       var p = money(num(r.price));
       return '<article class="con" data-spot><h3 class="con__t">' + esc(r.title) + '</h3><p class="con__d">' + esc(r.text) + '</p>' +
         '<span class="con__m">' + icon('cam') + '<span data-txt="consult_meta">Zoom · день і час узгоджуєте з Олександрою</span></span><b class="con__p">' + p + ' ₴</b>' +
-        '<button class="btn btn--ac" data-pay data-order="consult:' + esc(r.extra.id) + '" data-kind="Особиста консультація" data-title="' + esc(r.title) +
-        '" data-meta="Олександра Шпіка · онлайн у Zoom" data-price="' + p + ' ₴" data-after="Олександра узгодить з тобою день і час, а бот надішле кнопку оплати. Після оплати — посилання на Zoom.">Записатися</button></article>';
+        '<a class="btn btn--ac" href="#consult" data-pay data-order="consult:' + esc(r.extra.id) + '" data-kind="Особиста консультація" data-title="' + esc(r.title) +
+        '" data-meta="Олександра Шпіка · онлайн у Zoom" data-price="' + p + ' ₴" data-after="Олександра узгодить з тобою день і час, а бот надішле кнопку оплати. Після оплати — посилання на Zoom.">Записатися</a></article>';
     }).join('');
   }
   function paintRecords(rows) {
@@ -223,6 +223,25 @@
   }
 
   /* ---------- тексти, посилання, телефон, фото ---------- */
+  // «Записатися» на консультацію — особистий Telegram Олександри з готовим повідомленням (адмінка → «Консультація»).
+  // Посилання немає — як раніше, заявка через бота.
+  function paintConsultLinks(T) {
+    var base = String(T.consult_tg || T.telegram || '').trim();
+    var m = /^https?:\/\/t\.me\/([A-Za-z0-9_]{4,})\/?$/.exec(base);
+    each('a[data-order^="consult:"]', function (a) {
+      if (m) {
+        a.removeAttribute('data-pay');
+        a.setAttribute('href', 'https://t.me/' + m[1] + '?text=' + encodeURIComponent('Добрий день! Хочу записатися на консультацію «' + (a.getAttribute('data-title') || '') + '».'));
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener');
+      } else {
+        a.setAttribute('data-pay', '');
+        a.setAttribute('href', '#consult');
+        a.removeAttribute('target');
+      }
+    });
+  }
+
   // «Маршрут у Google Maps»: посилання з адмінки (Поділитися → Копіювати посилання в Google Maps);
   // немає — пошук за адресою «Де студія», якщо в ній є номер будинку; немає й того — кнопки не видно
   function paintMap(T) {
@@ -424,6 +443,7 @@
       paintEvents(by.therapy_events || [], data.texts || {});
       paintTexts(data.texts || {});
       paintMap(data.texts || {});
+      paintConsultLinks(data.texts || {});
       paintDocs(data.texts || {});
       paintFacts(data.texts || {});
       paintPhotos(by.site_photos || []);

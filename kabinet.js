@@ -212,15 +212,58 @@
         ${!c.linked ? '<p class="cons__note">Вона ще не відкрила бота — отримає все, щойно відкриє. Можна подзвонити й попросити відкрити.</p>' : ''}
       </article>`;
     }
-    const hint = 'Заявки з сайту: узгодьте з клієнткою день і час, натисніть «Призначити час» — бот сам надішле їй кнопку оплати, а після оплати — Zoom і нагадування.'
+    const hint = 'Клієнтки пишуть вам в особисті з кнопки «Записатися» на сайті. Домовились про день і час — натисніть «Посилання на оплату»: бот надішле повідомлення з кнопкою оплати, перешліть його клієнтці. Після оплати вона сама отримає Zoom і нагадування.'
       + (d.zoom ? '' : ' Постійне посилання Zoom — в адмінці, «Підключення».');
-    view.innerHTML = `<h1 class="h">Консультації</h1><p class="sub">${hint}</p>` + (consults.length
+    lTypes = d.types || [];
+    view.innerHTML = `<h1 class="h">Консультації</h1><p class="sub">${hint}</p>`
+      + (d.mono && lTypes.length ? '<button class="btn btn--ac cons__new" id="newLink">Посилання на оплату</button>' : '')
+      + (consults.length
       ? block('Нові заявки', consults.filter((c) => !c.paid && !c.at)) + block('Чекають оплати', consults.filter((c) => !c.paid && c.at && !c.past))
         + block('Оплачені без часу', consults.filter((c) => c.paid && !c.at)) + block('Заплановані', consults.filter((c) => c.paid && c.at && !c.past))
         + block('Минулі', consults.filter((c) => c.past))
       : '<div class="sec"><div class="empty">Заявок і консультацій поки немає</div></div>');
     $$('[data-set]', view).forEach((b) => b.addEventListener('click', () => openSheet(consults.find((c) => c.code === b.dataset.set))));
+    const nl = $('#newLink');
+    if (nl) nl.addEventListener('click', openLinkSheet);
   }
+
+  /* «Посилання на оплату»: консультація, про яку домовились в особистих */
+  let lTypes = [];
+  function openLinkSheet() {
+    const f = $('#lsheetForm');
+    f.item.innerHTML = lTypes.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} · ${esc(t.price)}</option>`).join('');
+    const n = kyivNow();
+    f.date.min = `${n.year}-${n.month}-${n.day}`;
+    f.date.value = `${n.year}-${n.month}-${n.day}`;
+    f.time.value = '';
+    f.name.value = '';
+    f.zoom.value = '';
+    $('#lsheet').hidden = false;
+  }
+  const closeLinkSheet = () => { $('#lsheet').hidden = true; };
+  $$('[data-close]', $('#lsheet')).forEach((b) => b.addEventListener('click', closeLinkSheet));
+  $('#lsheetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (!f.date.value || !f.time.value) { toast('Оберіть дату й час'); return; }
+    const zoom = f.zoom.value.trim();
+    if (zoom && !/^https?:\/\/\S+$/.test(zoom)) { toast('Посилання на Zoom має починатися з https://'); return; }
+    const [y, m, d] = f.date.value.split('-').map(Number);
+    const [h, mi] = f.time.value.split(':').map(Number);
+    const btn = $('button[type=submit]', f);
+    btn.disabled = true;
+    try {
+      await api('consultLink', { item: f.item.value, at: kyivToUtc(y, m, d, h, mi), name: f.name.value.trim(), zoom });
+      haptic();
+      closeLinkSheet();
+      toast('Готово — у чаті з ботом повідомлення з кнопкою оплати. Перешліть його клієнтці');
+      load(showConsults);
+    } catch (err) {
+      toast(err.code === 'date' ? 'Цей час уже минув' : err.code === 'mono' ? 'Оплата mono ще не підключена' : err.code === 'pay' ? 'Банк не відповів — спробуйте ще раз' : 'Не вдалося створити');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // Київ: дата й час → мс UTC (так само, як на сервері; телефон може бути в іншому часовому поясі)
   const kyivParts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

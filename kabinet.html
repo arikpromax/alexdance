@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;600&display=swap">
-<link rel="stylesheet" href="kabinet.css?v=4">
+<link rel="stylesheet" href="kabinet.css?v=5">
 </head>
 <body data-api="https://ortiatyxntdikaldepbp.supabase.co/functions/v1/tg-alexdance">
 
@@ -62,8 +62,27 @@
   </form>
 </div>
 
+<div class="sheet" id="lsheet" hidden>
+  <div class="sheet__bg" data-close></div>
+  <form class="sheet__in" id="lsheetForm" novalidate>
+    <button class="icon sheet__x" type="button" data-close aria-label="Закрити"><svg><use href="#i-close"/></svg></button>
+    <p class="sheet__kind">Консультація</p>
+    <h2 class="sheet__t">Посилання на оплату</h2>
+    <p class="sheet__sub">Коли з клієнткою вже домовились про день і час</p>
+    <label class="field"><span>Консультація</span><select name="item" required></select></label>
+    <div class="row2">
+      <label class="field"><span>Дата</span><input type="date" name="date" required></label>
+      <label class="field"><span>Час</span><input type="time" name="time" step="900" required></label>
+    </div>
+    <label class="field"><span>Імʼя клієнтки (бачите лише ви)</span><input name="name" autocomplete="off" placeholder="Наприклад: Ірина"></label>
+    <label class="field"><span>Посилання на Zoom (можна пізніше)</span><input type="url" name="zoom" inputmode="url" placeholder="https://zoom.us/j/…"></label>
+    <button class="btn btn--ac" type="submit">Створити посилання</button>
+    <p class="sheet__note">Бот надішле вам у чат повідомлення з кнопкою «Оплатити» — перешліть його клієнтці. Після оплати вона отримає Zoom і нагадування, а вам прийде «Нова оплата».</p>
+  </form>
+</div>
+
 <div class="toast" id="toast" hidden></div>
 
-<script src="kabinet.js?v=10"></script>
+<script src="kabinet.js?v=11"></script>
 </body>
 </html>

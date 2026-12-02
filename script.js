@@ -253,6 +253,7 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-pay]');
     if (!b) return;
+    e.preventDefault(); // кнопка-посилання (консультація без Telegram Олександри) — не стрибати сторінкою
     current = b;
     errBox($('#payForm')).hidden = true;
     $('#payKind').textContent = b.dataset.kind;
