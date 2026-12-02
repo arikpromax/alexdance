@@ -290,6 +290,18 @@
     pay.showModal();
   });
   $$('[data-close]', pay).forEach(b => b.addEventListener('click', () => pay.close()));
+  // Повернулась зі сторінки банку («Повернутись на сайт»): результат оплати вже в боті — кажемо про це
+  if (new URLSearchParams(location.search).get('from') === 'pay') {
+    history.replaceState(null, '', location.pathname + location.hash);
+    p1.hidden = true; p2.hidden = false;
+    $('#payDone').textContent = 'Перевір Telegram';
+    $('#payAfter').textContent = 'Бот уже написав тобі результат оплати: підтвердження й усе потрібне — там.';
+    const go = $('#pay2 .btn');
+    go.href = 'https://t.me/Alex_Dance_Bot'; go.target = '_blank'; go.rel = 'noopener';
+    go.lastChild.textContent = 'Відкрити бота';
+    $('.pay__demo', p2).hidden = true;
+    pay.showModal();
+  }
   // повернулись кнопкою «Назад» зі сторінки банку — вікно оплати закрите, кнопка знову активна
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted || !/Переходимо/.test($('#payBtn').textContent)) return;
