@@ -206,6 +206,7 @@
         <p class="cons__when ${c.at ? '' : 'is-none'}">${when}</p>
         <div class="cons__actions">
           ${c.past ? '' : `<button class="btn btn--sm ${c.at ? '' : 'btn--ac'}" data-set="${c.code}">${c.at ? 'Змінити час' : 'Призначити час'}</button>`}
+          ${c.at && !c.past && !c.zoom ? `<button class="btn btn--sm btn--ac" data-zoom="${c.code}">${icon('cam')} Додати Zoom</button>` : ''}
           ${c.zoom && c.paid ? `<a class="btn btn--sm" href="${esc(c.zoom)}" target="_blank" rel="noopener">${icon('cam')} Zoom</a>` : ''}
           ${!c.paid || c.past ? `<button class="btn btn--sm cons__drop" data-drop="${c.code}">Прибрати</button>` : ''}
         </div>
@@ -224,6 +225,7 @@
         + block('Минулі', consults.filter((c) => c.past))
       : '<div class="sec"><div class="empty">Заявок і консультацій поки немає</div></div>');
     $$('[data-set]', view).forEach((b) => b.addEventListener('click', () => openSheet(consults.find((c) => c.code === b.dataset.set))));
+    $$('[data-zoom]', view).forEach((b) => b.addEventListener('click', () => openZoomSheet(consults.find((c) => c.code === b.dataset.zoom))));
     $$('[data-drop]', view).forEach((b) => b.addEventListener('click', () => dropConsult(consults.find((c) => c.code === b.dataset.drop))));
     const nl = $('#newLink');
     if (nl) nl.addEventListener('click', openLinkSheet);
@@ -295,10 +297,27 @@
   }
   const kyivNow = () => Object.fromEntries(kyivParts.formatToParts(new Date()).map((x) => [x.type, x.value]));
 
-  let sheetCode = '';
-  function openSheet(c) {
-    sheetCode = c.code;
+  let sheetCode = '', sheetMode = 'time';
+  // «Додати Zoom»: те саме вікно, але лише поле посилання (без дати й часу)
+  function openZoomSheet(c) {
+    sheetCode = c.code; sheetMode = 'zoom';
     const f = $('#sheetForm');
+    $('#sheetTitle').textContent = 'Додати Zoom';
+    $('#sheetSub').textContent = `${c.name} · ${c.title} · ${c.label}`;
+    $('.row2', f).hidden = true;
+    f.zoom.value = '';
+    $('button[type=submit]', f).textContent = c.paid && !c.linked ? 'Зберегти й надіслати мені для пересилання' : 'Зберегти й надіслати клієнтці';
+    $('.sheet__note', f).textContent = !c.paid
+      ? 'Консультацію ще не оплачено — посилання збережеться, і клієнтка отримає його одразу після оплати.'
+      : c.linked ? 'Клієнтка одразу отримає в боті «Посилання на Zoom», і воно буде в нагадуванні за годину.'
+      : 'Клієнтка ще не в боті — бот надішле вам повідомлення з кнопкою Zoom. Перешліть його їй.';
+    $('#sheet').hidden = false;
+    f.zoom.focus();
+  }
+  function openSheet(c) {
+    sheetCode = c.code; sheetMode = 'time';
+    const f = $('#sheetForm');
+    $('.row2', f).hidden = false;
     $('#sheetTitle').textContent = c.at ? 'Змінити час' : 'Призначити час';
     $('#sheetSub').textContent = `${c.name} · ${c.title}`;
     const n = kyivNow();
@@ -324,6 +343,24 @@
   $('#sheetForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
+    if (sheetMode === 'zoom') {
+      const z = f.zoom.value.trim();
+      if (!/^https?:\/\/\S+$/.test(z)) { toast('Вставте посилання на Zoom (починається з https://)'); return; }
+      const zb = $('button[type=submit]', f);
+      zb.disabled = true;
+      try {
+        const r = await api('setZoom', { code: sheetCode, zoom: z });
+        haptic();
+        closeSheet();
+        toast(r.sent ? 'Надіслано клієнтці посилання на Zoom' : r.forwarded ? 'Повідомлення з Zoom — у чаті з ботом. Перешліть його клієнтці' : 'Збережено — клієнтка отримає Zoom після оплати');
+        load(showConsults);
+      } catch (err) {
+        toast('Не вдалося зберегти');
+      } finally {
+        zb.disabled = false;
+      }
+      return;
+    }
     if (!f.date.value || !f.time.value) { toast('Оберіть дату й час'); return; }
     const zoom = f.zoom.value.trim();
     if (zoom && !/^https?:\/\/\S+$/.test(zoom)) { toast('Посилання на Zoom має починатися з https://'); return; }

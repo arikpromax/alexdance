@@ -166,3 +166,6 @@ h1, h2, h3, p { margin: 0; }
 
 /* «Прибрати» — тихіше за основні дії */
 .cons__drop { color: var(--mut); }
+
+/* «Додати Zoom» — без дати й часу */
+.row2[hidden] { display: none; }
