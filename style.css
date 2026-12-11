@@ -274,6 +274,9 @@ ul, ol { padding: 0; list-style: none; }
 .plans__dots button.is-on::before { width: 40px; background: var(--ac); }
 
 .plan__note { margin-top: 12px; text-align: center; color: var(--dim); font-size: 13px; }
+/* «лише пробне»: ціна одразу під розкладом, кнопка — внизу картки (сусідні картки вищі) */
+.plan--trial .plan__price { margin-top: 0; }
+.plan--trial .btn { margin-top: auto; }
 
 /* ---------- плитки розділів ---------- */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }

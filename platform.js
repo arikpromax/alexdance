@@ -143,6 +143,19 @@
     return { o: o, price: price, left: left, meta: meta + ' · ' + slotsLabel(g, ' '), renew: '1' + NB + MON_G[rm - 1], mon: MON_L[(o.fromNext ? o.nm : o.m) - 1] };
   }
 
+  // Найближче заняття групи за Києвом: «середа, 16 грудня о 19:30»
+  function nextLessonText(g) {
+    var now = kyivNowStr(), y = +now.slice(0, 4), m = +now.slice(5, 7), d = +now.slice(8, 10);
+    for (var i = 0; i < 8; i++) {
+      var dt = new Date(Date.UTC(y, m - 1, d + i)), dow = dt.getUTCDay();
+      var day = dt.getUTCFullYear() + '-' + p2(dt.getUTCMonth() + 1) + '-' + p2(dt.getUTCDate()) + 'T';
+      var hit = g.slots.filter(function (s) { return s[0] === dow && day + s[1] > now; })
+        .sort(function (a, b) { return a[1].localeCompare(b[1]); })[0];
+      if (hit) return LONG[dow].toLowerCase() + ', ' + dt.getUTCDate() + NB + MON_G[dt.getUTCMonth()] + ' о ' + hit[1];
+    }
+    return '';
+  }
+
   // Оплата одного заняття в певний день тижня (розклад і картка «лише пробне»)
   function singleBtn(g, d, t, cls, label) {
     return '<button class="' + cls + '" data-pay data-order="single:' + esc(g.id) + ':' + d + '" data-kind="' + (g.trial ? 'Пробне заняття' : 'Разове заняття') +
@@ -173,11 +186,13 @@
         var days = {};
         g.slots.forEach(function (s) { if (!days[s[0]]) days[s[0]] = s[1]; });
         var dk = Object.keys(days);
-        return '<article class="plan" data-spot data-group="' + esc(g.id) + '">' + ph + head +
+        return '<article class="plan plan--trial" data-spot data-group="' + esc(g.id) + '">' + ph + head +
           '<p class="plan__price"><b>' + money(g.single) + NB + '₴</b><span class="plan__for">пробне заняття</span></p>' +
+          (nextLessonText(g) ? '<p class="plan__left">Найближче — ' + nextLessonText(g) + '</p>' : '') +
           (dk.length === 1
             ? singleBtn(g, +dk[0], days[dk[0]], 'btn btn--line btn--full', 'Записатись на пробне')
             : '<a class="btn btn--line btn--full" href="#schedule" data-onegroup="' + esc(g.id) + '">Записатись на пробне</a>') +
+          '<p class="plan__note">Одне заняття — без абонемента й автосписання</p>' +
           '</article>';
       }
       return '<article class="plan" data-spot data-group="' + esc(g.id) + '" data-mon="' + of.mon + '" data-cap="' + (g.cap || 0) + '" data-off="' + (g.offline || 0) + '">' + ph + head +
