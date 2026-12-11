@@ -96,6 +96,8 @@
         const d = Math.abs(card.getBoundingClientRect().left - left);
         if (d < dist) { dist = d; best = i; }
       });
+      // догорнули до кінця — остання картка (на широкому екрані вона не стає до лівого краю, і смужка лишалась на передостанній)
+      if (list.length && plans.scrollLeft + plans.clientWidth >= plans.scrollWidth - 2) best = list.length - 1;
       $$('button', dots).forEach((d, i) => d.classList.toggle('is-on', i === best));
     };
     const build = () => {
