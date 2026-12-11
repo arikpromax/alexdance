@@ -67,9 +67,11 @@
       return {
         id: String(e.id), title: r.title, tag: e.tag || '', level: e.level || '', slots: slots,
         minutes: num(e.minutes) || 60, price: num(r.price), single: num(e.single), image: r.image_url || '', classPrice: num(e.class_price), classPriceFew: num(e.class_price_few), fewUpto: num(e.few_upto) || 4, cap: num(e.capacity), offline: num(e.offline),
+        fullFirst: String(e.full_first == null ? '' : e.full_first).trim() === '' ? 3 : num(e.full_first),
+        trial: !!e.trial && num(e.single) > 0, // «лише пробне» — без ціни разового не вмикається
         photos: [r.image_url].concat(Array.isArray(e.photos) ? e.photos : []).filter(Boolean),
       };
-    }).filter(function (g) { return g.slots.length && g.price; });
+    }).filter(function (g) { return g.slots.length && (g.price || g.trial); });
   }
   var visible = function (rows) { return rows.filter(function (r) { return r.extra && r.extra.id && !r.extra.hidden && num(r.price); }); };
   // в адмінці нічого не лишилось — ховаємо весь блок і його пункт у меню (а не старі картки з HTML)
@@ -81,6 +83,7 @@
 
   /* ---------- абонемент на місяць: рахуємо одразу тут, тим самим правилом, що й бот (subOffer) ----------
      Посеред місяця — лишилось занять × ціна заняття (мало лишилось — одна ціна, більше — інша; порожньо — місяць / кількість занять), не більше за місяць;
+     поки минуло менше за fullFirst занять (типово 3) — повна ціна місяця;
      занять цього місяця вже немає — продаємо наступний повністю. Час — за Києвом. */
   var MON_G = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
   var MON_L = ['січні', 'лютому', 'березні', 'квітні', 'травні', 'червні', 'липні', 'серпні', 'вересні', 'жовтні', 'листопаді', 'грудні'];
@@ -105,7 +108,7 @@
     var ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
     var total = monthLessons(g.slots, y, m, ''), left = monthLessons(g.slots, y, m, now), next = monthLessons(g.slots, ny, nm, '');
     if (!left) return { amount: g.price, lessons: next, full: true, fromNext: true, m: nm, nm: nm, next: next };
-    var base = Math.round(g.price / Math.max(total, 1)), full = left >= total;
+    var base = Math.round(g.price / Math.max(total, 1)), full = left >= total || total - left < g.fullFirst;
     var per = left <= (g.fewUpto || 4) ? g.classPriceFew || g.classPrice || base : g.classPrice || base;
     return { amount: full ? g.price : Math.min(g.price, left * per), lessons: left, total: total, full: full, fromNext: false, m: m, nm: nm, next: next };
   }
@@ -140,6 +143,13 @@
     return { o: o, price: price, left: left, meta: meta + ' · ' + slotsLabel(g, ' '), renew: '1' + NB + MON_G[rm - 1], mon: MON_L[(o.fromNext ? o.nm : o.m) - 1] };
   }
 
+  // Оплата одного заняття в певний день тижня (розклад і картка «лише пробне»)
+  function singleBtn(g, d, t, cls, label) {
+    return '<button class="' + cls + '" data-pay data-order="single:' + esc(g.id) + ':' + d + '" data-kind="' + (g.trial ? 'Пробне заняття' : 'Разове заняття') +
+      '" data-title="' + esc(g.title) + '" data-meta="' + esc(LONG[d] + ' · ' + span(t, g.minutes) + ' · студія в Полтаві') + '" data-price="' + money(g.single) + ' ₴"' +
+      ' data-after="Чекаємо в студії. Бот нагадає в день заняття о 9:00.">' + label + '</button>';
+  }
+
   /* ---------- абонементи ---------- */
   function paintPlans(groups) {
     var box = $('.plans');
@@ -147,17 +157,30 @@
     showSec('schedule', groups.length > 0);
     if (!box || !groups.length) return;
     box.innerHTML = groups.map(function (g) {
-      var label = slotsLabel(g), of = offerHtml(g);
+      var label = slotsLabel(g), of = g.trial ? null : offerHtml(g);
       var ph = g.photos.length > 1
         ? '<div class="plan__ph ph phs" data-photo="group-' + esc(g.id) + '" title="Наступне фото">' +
           g.photos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="' + esc(g.title) + '" loading="lazy"' + (i ? '' : ' class="is-on"') + '>'; }).join('') +
           '<span class="phs__dots">' + g.photos.map(function (u, i) { return '<i' + (i ? '' : ' class="is-on"') + '></i>'; }).join('') + '</span></div>'
         : '<div class="plan__ph ph" data-photo="group-' + esc(g.id) + '">' + (g.image ? '<img src="' + esc(g.image) + '" alt="' + esc(g.title) + '" loading="lazy">' : icon('photo')) + '</div>';
-      return '<article class="plan" data-spot data-group="' + esc(g.id) + '" data-mon="' + of.mon + '" data-cap="' + (g.cap || 0) + '" data-off="' + (g.offline || 0) + '">' + ph +
-        (g.tag ? '<span class="plan__tag">' + esc(g.tag) + '</span>' : '') +
+      var head = (g.tag ? '<span class="plan__tag">' + esc(g.tag) + '</span>' : '') +
         '<h3 class="plan__t">' + esc(g.title) + '</h3>' +
         (g.level ? '<p class="plan__lvl">' + esc(g.level) + '</p>' : '') +
-        '<ul class="plan__list"><li>' + icon('clock') + esc(label) + '</li></ul>' +
+        '<ul class="plan__list"><li>' + icon('clock') + esc(label) + '</li></ul>';
+      // «Лише пробне» (галочка в адмінці): без абонемента — ціна пробного й запис на нього.
+      // Один день на тиждень — оплата одразу, кілька — вибір дня в розкладі.
+      if (g.trial) {
+        var days = {};
+        g.slots.forEach(function (s) { if (!days[s[0]]) days[s[0]] = s[1]; });
+        var dk = Object.keys(days);
+        return '<article class="plan" data-spot data-group="' + esc(g.id) + '">' + ph + head +
+          '<p class="plan__price"><b>' + money(g.single) + NB + '₴</b><span class="plan__for">пробне заняття</span></p>' +
+          (dk.length === 1
+            ? singleBtn(g, +dk[0], days[dk[0]], 'btn btn--line btn--full', 'Записатись на пробне')
+            : '<a class="btn btn--line btn--full" href="#schedule" data-onegroup="' + esc(g.id) + '">Записатись на пробне</a>') +
+          '</article>';
+      }
+      return '<article class="plan" data-spot data-group="' + esc(g.id) + '" data-mon="' + of.mon + '" data-cap="' + (g.cap || 0) + '" data-off="' + (g.offline || 0) + '">' + ph + head +
         '<p class="plan__price">' + of.price + '</p><p class="plan__left">' + of.left + '</p>' + spotsHtml(g.cap, g.offline, of.mon) +
         '<button class="btn btn--line btn--full" data-pay data-order="sub:' + esc(g.id) + '" data-sub data-month="' + money(g.price) + ' ₴" data-renew="' + of.renew + '" data-kind="Абонемент" data-title="' + esc(g.title) +
         '" data-meta="' + esc(of.meta) + '" data-price="' + money(of.o.amount) + ' ₴"' +
@@ -186,9 +209,7 @@
         var g = x.g, sub = [g.tag, g.level, lengthLabel(g.minutes)].filter(Boolean).join(' · ');
         return '<li class="row" data-spot><span class="row__d"><b>' + x.t + '</b></span><div class="row__m"><h3>' + esc(g.title) + '</h3><p>' + esc(sub) + '</p></div>' +
           '<b class="row__p">' + money(g.single) + ' ₴</b>' +
-          (g.single ? '<button class="btn btn--ac btn--sm" data-pay data-order="single:' + esc(g.id) + ':' + d + '" data-kind="Разове заняття" data-title="' + esc(g.title) +
-            '" data-meta="' + esc(LONG[d] + ' · ' + span(x.t, g.minutes) + ' · студія в Полтаві') + '" data-price="' + money(g.single) + ' ₴"' +
-            ' data-after="Чекаємо в студії. Бот нагадає за годину до заняття.">Оплатити</button>' : '') + '</li>';
+          (g.single ? singleBtn(g, d, x.t, 'btn btn--ac btn--sm', 'Оплатити') : '') + '</li>';
       }).join('') + '</ul>';
     });
     wrap.innerHTML = html;
@@ -357,7 +378,7 @@
       var o = offers[card.getAttribute('data-group')];
       if (!o) return;
       // ціну рахує сама сторінка (offerHtml), від бота — лише місця
-      var btn = $('[data-pay]', card), spots = $('.plan__spots', card);
+      var btn = $('[data-sub]', card), spots = $('.plan__spots', card);
       var capN = +card.getAttribute('data-cap') || o.cap || 0;
       var online = o.online != null ? o.online : Math.max((o.taken || 0) - (o.offline || 0), 0);
       var takenN = (+card.getAttribute('data-off') || 0) + online;
