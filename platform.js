@@ -231,17 +231,28 @@
   }
 
   /* ---------- консультації й записи ---------- */
+  // «Час консультації 90 хв» в описі (окремим рядком чи в кінці) → окремий рядок з годинником, решта — опис
+  function splitTime(text) {
+    var time = '', t = String(text || '');
+    var amount = '(\\d+(?:[.,]\\d+)?\\s*(?:хв|год)[а-яіїєґ]*\\.?(?:\\s*\\d+\\s*хв[а-яіїєґ]*\\.?)?)';
+    [new RegExp('(?:^|\\s)(?:час|тривалість)(?:\\s+(?:консультації|заняття))?\\s*[:—–-]?\\s*' + amount + '[ \\t.]*(?=\\n|$)', 'i'),
+      new RegExp('(?:^|\\n)[ \\t]*' + amount + '[ \\t]*(?=\\n|$)', 'i')].forEach(function (re) {
+      if (!time) t = t.replace(re, function (_, a) { time = a.trim().replace(/\.$/, '').replace(/\s+/g, NB); return ''; });
+    });
+    return { text: t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n'), time: time };
+  }
   function paintConsults(rows) {
     var box = $('.cons');
     rows = visible(rows);
     showSec('consult', rows.length > 0);
     if (!box || !rows.length) return;
     box.innerHTML = rows.map(function (r) {
-      var p = money(num(r.price));
-      return '<article class="con" data-spot><h3 class="con__t">' + esc(r.title) + '</h3><p class="con__d">' + esc(r.text) + '</p>' +
-        '<span class="con__m">' + icon('cam') + '<span data-txt="consult_meta">Zoom · день і час узгоджуєте з Олександрою</span></span><b class="con__p">' + p + ' ₴</b>' +
+      var p = money(num(r.price)), d = splitTime(r.text);
+      return '<article class="con" data-spot><h3 class="con__t">' + esc(r.title) + '</h3><p class="con__d">' + esc(d.text) + '</p>' +
+        '<div class="con__m">' + (d.time ? '<span class="con__r con__r--time">' + icon('clock') + '<b>' + esc(d.time) + '</b></span>' : '') +
+        '<span class="con__r">' + icon('cam') + '<span data-txt="consult_meta">Zoom · день і час узгоджуєте з Олександрою</span></span></div><b class="con__p">' + p + ' ₴</b>' +
         '<a class="btn btn--ac" href="#consult" data-pay data-order="consult:' + esc(r.extra.id) + '" data-kind="Особиста консультація" data-title="' + esc(r.title) +
-        '" data-meta="Олександра Шпіка · онлайн у Zoom" data-price="' + p + ' ₴" data-after="Олександра узгодить з тобою день і час, а бот надішле кнопку оплати. Після оплати — посилання на Zoom.">Записатися</a></article>';
+        '" data-meta="Олександра Шпіка · онлайн у Zoom' + (d.time ? ' · ' + esc(d.time) : '') + '" data-price="' + p + ' ₴" data-after="Олександра узгодить з тобою день і час, а бот надішле кнопку оплати. Після оплати — посилання на Zoom.">Записатися</a></article>';
     }).join('');
   }
   function paintRecords(rows) {
