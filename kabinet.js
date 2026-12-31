@@ -383,6 +383,49 @@
     }
   });
 
+  /* ---------- коли бот прибирає з чату групи: два правила під кожним чатом ---------- */
+  const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+  const daysWord = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'дні' : 'днів');
+  // дата «день місяця» через n днів після 1 січня/лютого звичайного року — лише для прикладу під полем
+  const exampleDate = (month, day) => { const x = new Date(2027, month, day); return `${x.getDate()} ${MONTHS[x.getMonth()]}`; };
+  const hours = (h) => Array.from({ length: 24 }, (_, i) => `<option value="${i}" ${i === h ? 'selected' : ''}>${i}:00</option>`).join('');
+  function kickHtml(c) {
+    const k = c.kick || { sub: 3, single: 1, hour: 12 };
+    const row = (key, title, n, min, tail) => `
+      <label class="field"><span>${title}</span>
+        <select class="select" data-k="${key}"><option value="on" ${n === null ? '' : 'selected'}>Видаляти з чату</option><option value="off" ${n === null ? 'selected' : ''}>Не видаляти</option></select></label>
+      <div class="kick__n" data-kn="${key}">через <input type="number" inputmode="numeric" min="${min}" max="31" value="${n ?? min}" data-kd="${key}" aria-label="Скільки днів"> <span data-kw="${key}"></span> ${tail}</div>
+      <p class="sub" data-kh="${key}"></p>`;
+    return `
+      <div class="kick" data-kick="${c.id}" ${c.group ? '' : 'hidden'}>
+        ${row('sub', 'Не продовжили абонемент', k.sub, 3, 'після кінця місяця')}
+        ${row('single', 'Минуло разове заняття', k.single, 1, `о <select class="select" data-khour aria-label="О котрій годині">${hours(k.hour)}</select>`)}
+      </div>`;
+  }
+  // Підказка під кожним правилом — простими словами, з прикладом дати
+  function kickHints(box) {
+    for (const key of ['sub', 'single']) {
+      const on = $(`[data-k="${key}"]`, box).value === 'on';
+      const n = Number($(`[data-kd="${key}"]`, box).value) || 0;
+      $(`[data-kn="${key}"]`, box).hidden = !on;
+      $(`[data-kw="${key}"]`, box).textContent = daysWord(n);
+      $(`[data-kh="${key}"]`, box).textContent = key === 'sub'
+        ? (on ? `Наприклад, за лютий не заплатили — бот прибере ${exampleDate(1, 1 + n)}. Лише тих, хто зайшов за посиланням бота: кого додали самі, не чіпає.`
+          : 'За несплату бот нікого не прибирає. Місце в групі однаково звільняється 4-го.')
+        : (on ? `Наприклад, заняття було 10 січня — бот прибере ${exampleDate(0, 10 + n)} о ${$('[data-khour]', box).value}:00. Усіх, хто купив разове на сайті; хто з абонементом — лишається.`
+          : 'Після разового заняття людина лишається в чаті.');
+    }
+  }
+  // Правило з полів; невірне число — null і підказка
+  function kickOf(box) {
+    const get = (key) => ($(`[data-k="${key}"]`, box).value === 'on' ? Number($(`[data-kd="${key}"]`, box).value) : null);
+    const sub = get('sub'), single = get('single');
+    const bad = (n, min) => n !== null && !(Number.isInteger(n) && n >= min && n <= 31);
+    if (bad(sub, 3)) { toast('Абонемент: від 3 до 31 дня. До 4-го ще можна оплатити'); return null; }
+    if (bad(single, 1)) { toast('Разове: від 1 до 31 дня'); return null; }
+    return { sub, single, hour: Number($('[data-khour]', box).value) };
+  }
+
   /* ---------- Ще: написати групі, записи, чати груп, сайт ---------- */
   // Можна вибрати кілька груп; «Усім» — окремо (знімає інші)
   let sendGroups = new Set();
@@ -421,7 +464,7 @@
       </div>
       <div class="sec">
         <h1 class="h">Чати груп</h1>
-        <p class="sub">Бот видає кожній з абонементом особисте одноразове запрошення в чат її групи, а коли абонемент закінчується — сам прибирає з чату.</p>
+        <p class="sub">Після оплати на сайті бот дає особисте посилання в чат групи. Кого й коли прибирати з чату — виберіть під кожним чатом.</p>
         ${chats.chats.map((c) => {
           const ok = c.admin && c.invite && c.restrict;
           const tag = !ok ? '<span class="tag tag--warn">немає прав</span>'
@@ -437,6 +480,7 @@
                   <option value="">— виберіть групу —</option>
                   ${chats.groups.map((g) => `<option value="${g.id}" ${g.id === c.group ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}
                 </select></label>
+              ${kickHtml(c)}
               <button class="btn btn--sm" data-savechat="${c.id}" style="margin-top:10px">Зберегти</button>`
             : `<p class="sub" style="margin-top:6px">Щоб вибрати групу, ${need}.</p>`}
           </div>`;
@@ -484,11 +528,29 @@
       const q = `Надіслати повідомлення ${n} ${n === 1 ? 'людині' : 'людям'}?`;
       if (TG?.showConfirm) TG.showConfirm(q, go); else go(confirm(q));
     });
+    $$('[data-kick]', view).forEach((box) => {
+      kickHints(box);
+      box.addEventListener('input', () => kickHints(box));
+      box.addEventListener('change', () => kickHints(box));
+      const sel = $(`[data-chatgroup="${box.dataset.kick}"]`, view);
+      sel.addEventListener('change', () => { box.hidden = !sel.value; });
+    });
     $$('[data-savechat]', view).forEach((b) => b.addEventListener('click', async () => {
-      const group = $(`[data-chatgroup="${b.dataset.savechat}"]`, view).value;
+      const chatId = Number(b.dataset.savechat);
+      const group = $(`[data-chatgroup="${chatId}"]`, view).value;
+      const kick = group ? kickOf($(`[data-kick="${chatId}"]`, view)) : undefined;
+      if (kick === null) return;
       b.disabled = true;
       try {
-        const r = await api('bindChat', { chatId: Number(b.dataset.savechat), group });
+        let r = await api('bindChat', { chatId, group, kick });
+        // за новим правилом когось треба прибрати вже зараз — спершу питаємо
+        if (r.confirm) {
+          const names = r.confirm.slice(0, 3).map((n) => n.slice(0, 40)).join(', ') + (r.confirm.length > 3 ? ` і ще ${r.confirm.length - 3}` : ''); // вікно Telegram — до 256 знаків
+          const q = `За цим правилом бот прибере з чату вже зараз: ${names}. Зберегти?`;
+          const yes = await new Promise((ok) => (TG?.showConfirm ? TG.showConfirm(q, ok) : ok(confirm(q))));
+          if (!yes) return;
+          r = await api('bindChat', { chatId, group, kick, sure: true });
+        }
         haptic();
         toast(!group ? 'Чат відв’язано від групи' : r.sent ? `Збережено. Особисті запрошення надіслано: ${r.sent}` : 'Збережено');
         load(showMore);

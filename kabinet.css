@@ -169,3 +169,12 @@ h1, h2, h3, p { margin: 0; }
 
 /* «Додати Zoom» — без дати й часу */
 .row2[hidden] { display: none; }
+
+/* коли бот прибирає з чату групи */
+.kick[hidden], .kick__n[hidden] { display: none; }
+.kick .field { margin-top: 18px; }
+.kick .sub { margin-top: 8px; }
+.kick__n { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--mut); font-size: 14px; }
+.kick__n input { width: 64px; min-height: 42px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--rb); background: var(--card2); color: var(--ink); text-align: center; outline: none; color-scheme: dark; }
+.kick__n input:focus { border-color: var(--ac); }
+.kick__n .select { width: auto; min-height: 42px; padding: 0 10px; }
